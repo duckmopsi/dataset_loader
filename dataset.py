@@ -727,3 +727,47 @@ class Dataset:
             pos_normalized=self.pos_normalized,
             velo_normalized=self.velo_normalized,
         )
+
+    def restore_timestamps(self, dt=None):
+        """Restore timestamps only if the dataset has none."""
+        if self.has_timestamps:
+            return self
+
+        dt = self.dt if dt is None else dt
+
+        if dt is None or not np.isfinite(dt) or dt <= 0:
+            raise ValueError("A positive dt is required.")
+
+        gestures = []
+
+        for gesture in self.gestures:
+            strokes = []
+            next_time = 0.0
+
+            for stroke in gesture:
+                stroke = np.asarray(stroke, dtype=np.float64)
+
+                if stroke.ndim != 2 or stroke.shape[1] != 2 or len(stroke) == 0:
+                    raise ValueError("Expected non-empty (x, y) stroke.")
+
+                times = next_time + np.arange(len(stroke)) * dt
+                strokes.append(np.column_stack((stroke, times)))
+
+                next_time = float(times[-1] + dt)
+
+            gestures.append(strokes)
+
+        return Dataset(
+            gestures=gestures,
+            classes=self.classes,
+            has_timestamps=True,
+            representation=self.representation,
+            padded=self.padded,
+            resampled=self.resampled,
+            interpolated=self.interpolated,
+            pos_normalized=self.pos_normalized,
+            velo_normalized=self.velo_normalized,
+            dt=dt,
+            class_dims=self.class_dims,
+            condition_types=self.condition_types,
+        )
